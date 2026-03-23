@@ -1,4 +1,5 @@
 import ClientSidebar from './components/ClientSidebar.jsx';
+import TaskList from './components/TaskList.jsx';
 
 export default function App() {
   return (
@@ -22,6 +23,17 @@ export default function App() {
             </div>
             <p className="workspace-copy">Task view will appear here once the data layer is wired.</p>
           </div>
+        </section>
+
+        <section className="surface task-surface">
+          <TaskList
+            tasks={[]}
+            isLoading={false}
+            error={null}
+            onStatusChange={() => {}}
+            activeTaskId={null}
+            clientName="the selected client"
+          />
         </section>
       </main>
     </div>
