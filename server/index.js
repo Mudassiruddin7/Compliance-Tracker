@@ -5,15 +5,10 @@ import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 
-import db from './db.js';
 import { getAllowedOrigins } from './config.js';
-import { parseClientId, parseStatusUpdate, parseTaskCreation, parseTaskFilters } from './validation.js';
-import {
-  CATEGORY_LABELS,
-  PRIORITY_LABELS,
-  TASK_STATUS_LABELS,
-} from '../src/shared/constants.js';
-import { isOverdue, todayKey } from '../src/shared/date.js';
+import { wrapRoute, respondWithError } from './http.js';
+import { createRouteHandlers } from './routes.js';
+import { createSqliteDataSource } from './sqlite-data.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +17,7 @@ const distDirectory = path.join(projectRoot, 'dist');
 
 const app = express();
 const allowedOrigins = getAllowedOrigins();
+const handlers = createRouteHandlers(createSqliteDataSource());
 
 app.use(
   cors({
@@ -38,245 +34,29 @@ app.use(
 
 app.use(express.json());
 
-function respondWithError(response, statusCode, code, message, details) {
-  response.status(statusCode).json({
-    error: {
-      code,
-      message,
-      ...(details ? { details } : {}),
-    },
-  });
-}
-
-function mapTask(row, comparedTo = todayKey()) {
-  const overdue = isOverdue(row.dueDate, row.status, comparedTo);
-  const effectiveStatus = overdue ? 'overdue' : row.status;
-
-  return {
-    id: row.id,
-    clientId: row.clientId,
-    title: row.title,
-    description: row.description,
-    category: row.category,
-    categoryLabel: CATEGORY_LABELS[row.category],
-    dueDate: row.dueDate,
-    status: row.status,
-    statusLabel: TASK_STATUS_LABELS[row.status],
-    effectiveStatus,
-    effectiveStatusLabel: overdue ? 'Overdue' : TASK_STATUS_LABELS[row.status],
-    priority: row.priority,
-    priorityLabel: PRIORITY_LABELS[row.priority],
-    isOverdue: overdue,
-    updatedAt: row.updatedAt,
-    createdAt: row.createdAt,
-  };
-}
-
-function getClientById(clientId) {
-  return db
-    .prepare(
-      `
-        SELECT
-          id,
-          company_name AS companyName,
-          country,
-          entity_type AS entityType
-        FROM clients
-        WHERE id = ?
-      `,
-    )
-    .get(clientId);
-}
-
-function getTaskById(taskId) {
-  return db
-    .prepare(
-      `
-        SELECT
-          id,
-          client_id AS clientId,
-          title,
-          description,
-          category,
-          due_date AS dueDate,
-          status,
-          priority,
-          created_at AS createdAt,
-          updated_at AS updatedAt
-        FROM tasks
-        WHERE id = ?
-      `,
-    )
-    .get(taskId);
-}
-
-function wrapRoute(handler) {
-  return (request, response, next) => {
-    try {
-      handler(request, response, next);
-    } catch (error) {
-      next(error);
-    }
-  };
-}
-
 app.get(
   '/health',
-  wrapRoute((_request, response) => {
-    response.json({ data: { status: 'ok' } });
-  }),
+  wrapRoute(handlers.getHealth),
 );
 
 app.get(
   '/clients',
-  wrapRoute((_request, response) => {
-    const comparedTo = todayKey();
-    const clients = db
-      .prepare(
-        `
-          SELECT
-            c.id,
-            c.company_name AS companyName,
-            c.country,
-            c.entity_type AS entityType,
-            COUNT(t.id) AS taskCount,
-            COALESCE(SUM(CASE WHEN t.status <> 'completed' THEN 1 ELSE 0 END), 0) AS openTaskCount,
-            COALESCE(SUM(CASE WHEN t.due_date < ? AND t.status <> 'completed' THEN 1 ELSE 0 END), 0) AS overdueTaskCount,
-            MIN(CASE WHEN t.status <> 'completed' THEN t.due_date END) AS nextDueDate
-          FROM clients c
-          LEFT JOIN tasks t ON t.client_id = c.id
-          GROUP BY c.id
-          ORDER BY c.company_name COLLATE NOCASE ASC
-        `,
-      )
-      .all(comparedTo);
-
-    response.json({ data: clients });
-  }),
+  wrapRoute(handlers.getClients),
 );
 
 app.get(
   '/clients/:id/tasks',
-  wrapRoute((request, response) => {
-    const clientId = parseClientId(request.params.id);
-    const filters = parseTaskFilters(request.query);
-    const client = getClientById(clientId);
-
-    if (!client) {
-      return respondWithError(response, 404, 'client_not_found', 'The requested client was not found.');
-    }
-
-    const comparedTo = todayKey();
-    const parameters = [clientId];
-    let query = `
-      SELECT
-        id,
-        client_id AS clientId,
-        title,
-        description,
-        category,
-        due_date AS dueDate,
-        status,
-        priority,
-        created_at AS createdAt,
-        updated_at AS updatedAt
-      FROM tasks
-      WHERE client_id = ?
-    `;
-
-    if (filters.status === 'overdue') {
-      query += ` AND due_date < ? AND status <> 'completed'`;
-      parameters.push(comparedTo);
-    } else if (filters.status) {
-      query += ` AND status = ?`;
-      parameters.push(filters.status);
-    }
-
-    if (filters.category) {
-      query += ` AND category = ?`;
-      parameters.push(filters.category);
-    }
-
-    query += `
-      ORDER BY
-        due_date ASC,
-        CASE priority
-          WHEN 'high' THEN 1
-          WHEN 'medium' THEN 2
-          ELSE 3
-        END ASC,
-        title COLLATE NOCASE ASC
-    `;
-
-    const tasks = db.prepare(query).all(...parameters).map((row) => mapTask(row, comparedTo));
-
-    response.json({
-      data: tasks,
-      meta: {
-        total: tasks.length,
-        filters,
-      },
-    });
-  }),
+  wrapRoute(handlers.getClientTasks),
 );
 
 app.post(
   '/clients/:id/tasks',
-  wrapRoute((request, response) => {
-    const clientId = parseClientId(request.params.id);
-    const payload = parseTaskCreation(request.body);
-    const client = getClientById(clientId);
-
-    if (!client) {
-      return respondWithError(response, 404, 'client_not_found', 'The requested client was not found.');
-    }
-
-    const statement = db.prepare(`
-      INSERT INTO tasks (client_id, title, description, category, due_date, status, priority)
-      VALUES (@clientId, @title, @description, @category, @dueDate, @status, @priority)
-    `);
-
-    const result = statement.run({
-      clientId,
-      title: payload.title,
-      description: payload.description,
-      category: payload.category,
-      dueDate: payload.dueDate,
-      status: payload.status,
-      priority: payload.priority,
-    });
-
-    const createdTask = getTaskById(result.lastInsertRowid);
-
-    response.status(201).json({
-      data: mapTask(createdTask),
-    });
-  }),
+  wrapRoute(handlers.createTask),
 );
 
 app.patch(
   '/tasks/:id/status',
-  wrapRoute((request, response) => {
-    const taskId = parseClientId(request.params.id);
-    const payload = parseStatusUpdate(request.body);
-    const existingTask = getTaskById(taskId);
-
-    if (!existingTask) {
-      return respondWithError(response, 404, 'task_not_found', 'The requested task was not found.');
-    }
-
-    db.prepare(
-      `
-        UPDATE tasks
-        SET status = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `,
-    ).run(payload.status, taskId);
-
-    response.json({
-      data: mapTask(getTaskById(taskId)),
-    });
-  }),
+  wrapRoute(handlers.updateTaskStatus),
 );
 
 app.use((request, response, next) => {

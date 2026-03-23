@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/clients", "destination": "/api/clients" },
+    { "source": "/clients/:id/tasks", "destination": "/api/clients/:id/tasks" },
+    { "source": "/tasks/:id/status", "destination": "/api/tasks/:id/status" }
+  ]
+}
