@@ -1,5 +1,6 @@
 import ClientSidebar from './components/ClientSidebar.jsx';
 import AddTaskForm from './components/AddTaskForm.jsx';
+import TaskFilters from './components/TaskFilters.jsx';
 import TaskList from './components/TaskList.jsx';
 
 export default function App() {
@@ -28,6 +29,19 @@ export default function App() {
 
         <section className="workspace-grid">
           <section className="surface task-surface">
+            <TaskFilters
+              statusFilter=""
+              categoryFilter=""
+              taskSearch=""
+              taskSort="due_date_asc"
+              taskCount={0}
+              onChangeFilter={() => {}}
+              onTaskSearchChange={() => {}}
+              onTaskSortChange={() => {}}
+              onClearFilters={() => {}}
+              isRefreshing={false}
+            />
+
             <TaskList
               tasks={[]}
               isLoading={false}
