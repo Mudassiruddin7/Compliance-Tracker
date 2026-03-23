@@ -1,4 +1,5 @@
 import ClientSidebar from './components/ClientSidebar.jsx';
+import AddTaskForm from './components/AddTaskForm.jsx';
 import TaskList from './components/TaskList.jsx';
 
 export default function App() {
@@ -25,15 +26,19 @@ export default function App() {
           </div>
         </section>
 
-        <section className="surface task-surface">
-          <TaskList
-            tasks={[]}
-            isLoading={false}
-            error={null}
-            onStatusChange={() => {}}
-            activeTaskId={null}
-            clientName="the selected client"
-          />
+        <section className="workspace-grid">
+          <section className="surface task-surface">
+            <TaskList
+              tasks={[]}
+              isLoading={false}
+              error={null}
+              onStatusChange={() => {}}
+              activeTaskId={null}
+              clientName="the selected client"
+            />
+          </section>
+
+          <AddTaskForm client={null} onSubmit={async () => {}} isSubmitting={false} />
         </section>
       </main>
     </div>
