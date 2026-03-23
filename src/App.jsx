@@ -1,17 +1,17 @@
+import ClientSidebar from './components/ClientSidebar.jsx';
+
 export default function App() {
   return (
     <div className="app-shell">
-      <aside className="sidebar surface">
-        <div className="sidebar-header">
-          <div>
-            <p className="eyebrow">Ops Workspace</p>
-            <h1 className="sidebar-title">Compliance Tracker</h1>
-          </div>
-          <p className="sidebar-copy">
-            Keep deadlines visible, close work inline, and spot risk before it snowballs.
-          </p>
-        </div>
-      </aside>
+      <ClientSidebar
+        clients={[]}
+        selectedClientId={null}
+        onSelectClient={() => {}}
+        searchTerm=""
+        onSearchTermChange={() => {}}
+        isLoading={false}
+        isSyncing={false}
+      />
 
       <main className="workspace">
         <section className="surface workspace-header">
