@@ -2,6 +2,7 @@ import ClientSidebar from './components/ClientSidebar.jsx';
 import AddTaskForm from './components/AddTaskForm.jsx';
 import TaskFilters from './components/TaskFilters.jsx';
 import TaskList from './components/TaskList.jsx';
+import TaskStatsBar from './components/TaskStatsBar.jsx';
 
 export default function App() {
   return (
@@ -40,6 +41,15 @@ export default function App() {
               onTaskSortChange={() => {}}
               onClearFilters={() => {}}
               isRefreshing={false}
+            />
+
+            <TaskStatsBar
+              stats={{
+                total: 0,
+                pending: 0,
+                overdue: 0,
+                completed: 0,
+              }}
             />
 
             <TaskList
