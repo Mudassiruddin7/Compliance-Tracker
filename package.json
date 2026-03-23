@@ -1,0 +1,31 @@
+{
+  "name": "compliance-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Internal compliance tracker for operations teams managing filing deadlines across clients.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "reset-db": "node server/reset-db.js"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.5",
+    "better-sqlite3": "^12.4.6",
+    "cors": "^2.8.6",
+    "express": "^5.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.6",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "concurrently": "^9.2.1",
+    "vite": "^8.0.1"
+  }
+}
